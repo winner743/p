@@ -1,2 +1,3 @@
-# p
-Website deployed via GitHub Pages
+# P
+
+Hosted on GitHub Pages.
