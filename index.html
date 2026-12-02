@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KickArena Mail</title>
+<style>
+:root{--bg:#0d1017;--card:#141824;--line:#232a3a;--txt:#e6e9ef;--mute:#8a93a6;--acc:#ff5a1f;--ok:#22c55e;--err:#ef4444}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:Segoe UI,Arial,sans-serif}
+header{background:var(--acc);padding:14px 16px;font-weight:800;letter-spacing:1px}
+header small{font-weight:400;opacity:.85;margin-left:6px}
+nav{display:flex;border-bottom:1px solid var(--line);background:var(--card)}
+nav button{flex:1;background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);padding:12px;border-radius:0}
+nav button.on{color:#fff;border-bottom-color:var(--acc)}
+main{max-width:900px;margin:0 auto;padding:16px;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h3{margin:0 0 10px;font-size:16px}
+ol{margin:6px 0;padding-left:20px;color:var(--mute);font-size:14px;line-height:1.7}
+ol b{color:var(--txt)}
+label{display:block;font-size:12px;color:var(--mute);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.5px}
+input,select,textarea{width:100%;background:#0f131c;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:10px;font:inherit}
+textarea{min-height:110px;resize:vertical}
+textarea.code{font-family:Consolas,monospace;font-size:12px;min-height:160px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+button{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:10px 16px;font-weight:700;cursor:pointer;font:inherit;font-weight:700}
+button.ghost{background:transparent;border:1px solid var(--line);color:var(--txt)}
+button:disabled{opacity:.5}
+#log{font-family:Consolas,monospace;font-size:13px;white-space:pre-wrap;max-height:220px;overflow:auto;color:var(--mute)}
+.ok{color:var(--ok)}.err{color:var(--err)}
+.hint{font-size:12px;color:var(--mute);margin-top:6px}
+iframe{width:100%;height:520px;border:1px solid var(--line);border-radius:8px;background:#0d1017}
+.hide{display:none}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<header>KICKARENA MAIL <small>Support Panel</small></header>
+<nav><button id="tabSetup" class="on">⚙️ Setup</button><button id="tabSend">✉️ Kirim</button></nav>
+
+<main id="pageSetup">
+  <section class="card">
+    <h3>1. Backend Email (Google)</h3>
+    <ol>
+      <li>Login Gmail yang mau dipakai kirim, buka <a href="https://script.google.com" target="_blank">script.google.com</a> → <b>New project</b></li>
+      <li>Tekan <b>Copy Kode</b> di bawah, paste (hapus isi lama)</li>
+      <li>Pilih fungsi <b>authorize</b> → <b>Run</b> → izinkan</li>
+      <li><b>Deploy → New deployment → Web app</b>, Execute as: <b>Me</b>, Access: <b>Anyone</b> → copy URL</li>
+    </ol>
+    <div class="row"><button id="btnCopy">Copy Kode</button></div>
+    <p class="hint">Kunci rahasia sudah otomatis dimasukkan ke kode.</p>
+  </section>
+
+  <section class="card">
+    <h3>2. Sambungkan</h3>
+    <label>URL Web App</label>
+    <input id="cfgUrl" placeholder="https://script.google.com/macros/s/XXXX/exec">
+    <label>Kunci Rahasia</label>
+    <input id="cfgKey" type="password">
+    <div class="row">
+      <button id="btnSave">Simpan</button>
+      <button class="ghost" id="btnStatus">Cek Status</button>
+      <button class="ghost" id="btnShowKey">Lihat Kunci</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h3>3. Deploy ke GitHub Pages</h3>
+    <ol>
+      <li>Bikin token: <a href="https://github.com/settings/tokens/new?scopes=repo&description=KickArena%20Mail" target="_blank">GitHub → Tokens (classic)</a>, centang <b>repo</b>, Expiration 7 hari</li>
+      <li>Paste di bawah → <b>Deploy</b></li>
+    </ol>
+    <label>GitHub Token</label>
+    <input id="ghToken" type="password" placeholder="ghp_xxxxxxxx" autocomplete="off">
+    <label>Nama Repo</label>
+    <input id="ghRepo" value="kickarena-mail">
+    <div class="row"><button id="btnDeploy">Deploy</button></div>
+    <p class="hint">Token cuma dikirim ke api.github.com dan tidak disimpan. Kunci rahasia tidak ikut di-upload.</p>
+    <p id="siteLink"></p>
+  </section>
+</main>
+
+<main id="pageSend" class="hide">
+  <section class="card">
+    <h3>Kirim Email</h3>
+    <label>Template</label>
+    <select id="tpl">
+      <option value="idlink">ID & Link</option>
+      <option value="otp">OTP</option>
+      <option value="welcome">Welcome</option>
+      <option value="support">Support</option>
+      <option value="custom">Custom ({{variabel}})</option>
+    </select>
+    <label>Email Tujuan</label>
+    <input id="to" type="email" placeholder="player@gmail.com">
+    <div id="fields"></div>
+    <div class="row">
+      <button id="btnSend">Kirim</button>
+      <button class="ghost" id="btnPreview">Preview</button>
+    </div>
+  </section>
+  <section class="card" id="otpCard">
+    <h3>Verifikasi OTP</h3>
+    <label>Kode OTP</label>
+    <input id="otpCode" inputmode="numeric" maxlength="6" placeholder="123456">
+    <div class="row"><button class="ghost" id="btnVerify">Verifikasi</button></div>
+  </section>
+  <section class="card"><h3>Preview</h3><iframe id="pv" title="preview"></iframe></section>
+</main>
+
+<main><section class="card"><h3>Log</h3><div id="log"></div></section></main>
+
+<!-- ================= KODE BACKEND (Google Apps Script) ================= -->
+<script type="text/plain" id="gsCode">
+/***************************************************************
+ *  KickArena Mail — Backend (Google Apps Script)
+ ***************************************************************/
+const SECRET      = '__SECRET__';
+const SENDER_NAME = 'KickArena Support';
+const REPLY_TO    = '';
+const BRAND_COLOR = '#ff5a1f';
+const OTP_TTL     = 600;
+const OTP_MAX_TRY = 5;
+
+const TEMPLATES = {
+  otp: {
+    subject: p => `Kode OTP KickArena: ${p.otp}`,
+    title:   () => 'Kode Verifikasi',
+    body: p => `
+      <p>Halo <b>${esc(p.name || 'Fighter')}</b>,</p>
+      <p>Gunakan kode di bawah untuk verifikasi akun kamu. Kode berlaku <b>${Math.round(OTP_TTL / 60)} menit</b>.</p>
+      <div style="font-size:34px;letter-spacing:10px;font-weight:800;text-align:center;padding:18px;margin:18px 0;background:#1b1f2a;border-radius:10px;color:#fff">${esc(p.otp)}</div>
+      <p style="color:#8a93a6;font-size:13px">Jangan bagikan kode ini ke siapa pun, termasuk admin.</p>`
+  },
+  welcome: {
+    subject: p => `Selamat datang di KickArena, ${p.name || 'Fighter'}!`,
+    title:   () => 'Welcome to KickArena',
+    body: p => `
+      <p>Halo <b>${esc(p.name || 'Fighter')}</b>,</p>
+      <p>Akun kamu sudah aktif. Siap masuk arena dan kumpulkan Kicks sebanyak-banyaknya!</p>
+      ${p.user_id ? idBox('User ID', p.user_id) : ''}
+      ${p.link ? btn(p.link, 'Main Sekarang') : ''}`
+  },
+  support: {
+    subject: p => `[Tiket #${p.ticket_id || '-'}] KickArena Support`,
+    title:   () => 'Balasan Support',
+    body: p => `
+      <p>Halo <b>${esc(p.name || 'Fighter')}</b>,</p>
+      ${p.ticket_id ? idBox('Nomor Tiket', p.ticket_id) : ''}
+      <div style="background:#1b1f2a;border-left:4px solid ${BRAND_COLOR};padding:14px;border-radius:6px;color:#e6e9ef;white-space:pre-wrap">${esc(p.message || '')}</div>
+      ${p.link ? btn(p.link, 'Lihat Detail') : ''}
+      <p style="color:#8a93a6;font-size:13px">Balas email ini kalau masih ada kendala.</p>`
+  },
+  idlink: {
+    subject: p => p.subject || `Info Akun KickArena — ID ${p.user_id || ''}`,
+    title:   p => p.title || 'ID & Link Kamu',
+    body: p => `
+      <p>Halo <b>${esc(p.name || 'Fighter')}</b>,</p>
+      ${p.note ? `<p>${esc(p.note)}</p>` : ''}
+      ${idBox('ID', p.user_id || '-')}
+      ${p.link ? btn(p.link, p.button || 'Buka Link') : ''}
+      ${p.link ? `<p style="font-size:12px;color:#8a93a6;word-break:break-all">Atau salin: ${esc(safeUrl(p.link))}</p>` : ''}`
+  }
+};
+
+function doGet() {
+  return out({ ok: true, service: 'KickArena Mail', quota: MailApp.getRemainingDailyQuota() });
+}
+
+function doPost(e) {
+  try {
+    const d = JSON.parse(e.postData.contents || '{}');
+    if (d.key !== SECRET) return out({ ok: false, error: 'Unauthorized' });
+    const action = d.action || 'send';
+    const p = d.params || {};
+
+    if (action === 'preview') {
+      const r = render(d.template, p);
+      return out({ ok: true, subject: r.subject, html: r.html });
+    }
+
+    if (!validEmail(d.to)) return out({ ok: false, error: 'Email tujuan tidak valid' });
+    const to = String(d.to).trim().toLowerCase();
+    const cache = CacheService.getScriptCache();
+
+    if (action === 'otp_send') {
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      cache.put('otp_' + to, code, OTP_TTL);
+      cache.put('try_' + to, '0', OTP_TTL);
+      p.otp = code;
+      send(to, 'otp', p);
+      return out({ ok: true, sent: true, expiresIn: OTP_TTL });
+    }
+
+    if (action === 'otp_verify') {
+      const code = cache.get('otp_' + to);
+      if (!code) return out({ ok: true, verified: false, reason: 'expired' });
+      const tries = Number(cache.get('try_' + to) || 0) + 1;
+      if (tries > OTP_MAX_TRY) {
+        cache.removeAll(['otp_' + to, 'try_' + to]);
+        return out({ ok: true, verified: false, reason: 'too_many_attempts' });
+      }
+      if (String(d.code).trim() === code) {
+        cache.removeAll(['otp_' + to, 'try_' + to]);
+        return out({ ok: true, verified: true });
+      }
+      cache.put('try_' + to, String(tries), OTP_TTL);
+      return out({ ok: true, verified: false, reason: 'wrong_code', left: OTP_MAX_TRY - tries });
+    }
+
+    if (action === 'send') {
+      send(to, d.template, p);
+      return out({ ok: true, sent: true, quota: MailApp.getRemainingDailyQuota() });
+    }
+    return out({ ok: false, error: 'Action tidak dikenal' });
+  } catch (err) {
+    return out({ ok: false, error: String(err.message || err) });
+  }
+}
+
+function render(template, p) {
+  if (template === 'custom') {
+    const fill = s => String(s || '').replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) => esc(p[k] ?? ''));
+    const subject = fill(p.subject || 'KickArena');
+    return { subject, html: layout(subject, fill(p.html)) };
+  }
+  const t = TEMPLATES[template];
+  if (!t) throw new Error('Template "' + template + '" tidak ada');
+  return { subject: t.subject(p), html: layout(t.title(p), t.body(p)) };
+}
+
+function send(to, template, p) {
+  const r = render(template, p);
+  const opts = { name: SENDER_NAME, htmlBody: r.html };
+  if (REPLY_TO) opts.replyTo = REPLY_TO;
+  MailApp.sendEmail(to, r.subject, toText(r.html), opts);
+}
+
+function layout(title, inner) {
+  return `<!doctype html><html><body style="margin:0;background:#0d1017;font-family:Segoe UI,Arial,sans-serif">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#0d1017;padding:24px 12px"><tr><td align="center">
+    <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#141824;border-radius:14px;overflow:hidden;border:1px solid #232a3a">
+      <tr><td style="background:${BRAND_COLOR};padding:18px 24px;color:#fff;font-size:20px;font-weight:800;letter-spacing:1px">KICKARENA</td></tr>
+      <tr><td style="padding:24px;color:#e6e9ef;font-size:15px;line-height:1.6">
+        <h2 style="margin:0 0 12px;color:#fff;font-size:20px">${esc(title)}</h2>
+        ${inner}
+      </td></tr>
+      <tr><td style="padding:16px 24px;border-top:1px solid #232a3a;color:#6b7387;font-size:12px">
+        Dikirim oleh ${esc(SENDER_NAME)} · Email otomatis, mohon tidak membagikan isinya.
+      </td></tr>
+    </table>
+  </td></tr></table></body></html>`;
+}
+
+function idBox(label, value) {
+  return `<div style="background:#1b1f2a;border-radius:10px;padding:14px;margin:14px 0">
+    <div style="font-size:12px;color:#8a93a6;text-transform:uppercase;letter-spacing:1px">${esc(label)}</div>
+    <div style="font-size:20px;font-weight:700;color:#fff;font-family:Consolas,monospace;word-break:break-all">${esc(value)}</div>
+  </div>`;
+}
+function btn(url, label) {
+  const u = safeUrl(url);
+  if (!u) return '';
+  return `<p style="text-align:center;margin:22px 0"><a href="${esc(u)}" style="background:${BRAND_COLOR};color:#fff;text-decoration:none;padding:12px 26px;border-radius:8px;font-weight:700;display:inline-block">${esc(label)}</a></p>`;
+}
+function safeUrl(u) { u = String(u || '').trim(); return /^https?:\/\//i.test(u) ? u : ''; }
+function validEmail(e) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(e || '').trim()); }
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function toText(html) { return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); }
+function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+function authorize() { Logger.log('Sisa kuota: ' + MailApp.getRemainingDailyQuota()); }
+</script>
+
+<!-- ================= PANEL ================= -->
+<script>
+const SRC = '<!doctype html>\n' + document.documentElement.outerHTML; // sumber asli untuk deploy
+const DEFAULT_URL = '';
+
+const $ = id => document.getElementById(id);
+const ls = {
+  get(k){ try{ return localStorage.getItem(k) || ''; }catch(e){ return ''; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+};
+function log(msg, cls=''){ const d=document.createElement('div'); d.className=cls; d.textContent=`[${new Date().toLocaleTimeString()}] ${msg}`; $('log').prepend(d); }
+
+// ---------- KickMail SDK ----------
+const KickMail = {
+  url:'', key:'',
+  async call(body){
+    if(!this.url) throw new Error('URL Web App belum diisi (tab Setup)');
+    const r = await fetch(this.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,key:this.key})});
+    const j = await r.json(); if(!j.ok) throw new Error(j.error||'Gagal'); return j;
+  },
+  send(template,to,params={}){ return this.call({action:'send',template,to,params}); },
+  preview(template,params={}){ return this.call({action:'preview',template,params}); },
+  sendOtp(to,name=''){ return this.call({action:'otp_send',to,params:{name}}); },
+  verifyOtp(to,code){ return this.call({action:'otp_verify',to,code}); },
+  status(){ if(!this.url) throw new Error('URL Web App belum diisi'); return fetch(this.url).then(r=>r.json()); }
+};
+
+// ---------- Config ----------
+function genKey(){ const a=new Uint8Array(18); crypto.getRandomValues(a); return 'KA_'+Array.from(a,b=>b.toString(16).padStart(2,'0')).join(''); }
+let key = ls.get('km_key');
+if(!key && !DEFAULT_URL){ key = genKey(); ls.set('km_key', key); }
+if(!key && DEFAULT_URL) setTimeout(()=>log('Masukkan Kunci Rahasia kamu di tab Setup → Simpan','err'),0);
+$('cfgKey').value = key;
+$('cfgUrl').value = ls.get('km_url') || DEFAULT_URL;
+function applyCfg(){ KickMail.url=$('cfgUrl').value.trim(); KickMail.key=$('cfgKey').value.trim(); }
+applyCfg();
+
+async function run(btn, fn){ btn.disabled=true; try{ applyCfg(); await fn(); }catch(e){ log(e.message,'err'); } finally{ btn.disabled=false; } }
+
+// ---------- Tabs ----------
+function tab(name){
+  $('pageSetup').classList.toggle('hide', name!=='setup');
+  $('pageSend').classList.toggle('hide', name!=='send');
+  $('tabSetup').classList.toggle('on', name==='setup');
+  $('tabSend').classList.toggle('on', name==='send');
+}
+$('tabSetup').onclick=()=>tab('setup');
+$('tabSend').onclick=()=>tab('send');
+if(ls.get('km_url') || DEFAULT_URL) tab('send');
+
+// ---------- Setup ----------
+$('btnCopy').onclick = async ()=>{
+  const code = $('gsCode').textContent.trim().replace('__SECRET__', $('cfgKey').value.trim());
+  try{ await navigator.clipboard.writeText(code); log('Kode backend ter-copy ✔','ok'); }
+  catch(e){
+    const t=document.createElement('textarea'); t.value=code; document.body.append(t); t.select();
+    document.execCommand('copy'); t.remove(); log('Kode backend ter-copy ✔','ok');
+  }
+};
+$('btnShowKey').onclick = ()=>{ const i=$('cfgKey'); i.type = i.type==='password'?'text':'password'; };
+$('btnSave').onclick = ()=>{ ls.set('km_url',$('cfgUrl').value.trim()); ls.set('km_key',$('cfgKey').value.trim()); applyCfg(); log('Konfigurasi disimpan ✔','ok'); };
+$('btnStatus').onclick = e => run(e.target, async()=>{ const r=await KickMail.status(); log(`Backend online ✔ · sisa kuota hari ini: ${r.quota}`,'ok'); });
+
+// ---------- GitHub Deploy ----------
+async function gh(token, path, opt={}){
+  const r = await fetch('https://api.github.com'+path,{...opt,headers:{'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(opt.body?{'Content-Type':'application/json'}:{})}});
+  const j = r.status===204 ? {} : await r.json().catch(()=>({}));
+  return {status:r.status, data:j};
+}
+const b64 = s => btoa(unescape(encodeURIComponent(s)));
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+
+$('btnDeploy').onclick = e => run(e.target, async()=>{
+  const token = $('ghToken').value.trim();
+  const repo  = $('ghRepo').value.trim().replace(/[^\w.-]/g,'-') || 'kickarena-mail';
+  if(!token) throw new Error('Isi GitHub token dulu');
+
+  log('Cek akun GitHub...');
+  const me = await gh(token,'/user');
+  if(me.status!==200) throw new Error('Token tidak valid ('+me.status+')');
+  const owner = me.data.login;
+  log('Login sebagai '+owner,'ok');
+
+  let rp = await gh(token,`/repos/${owner}/${repo}`);
+  if(rp.status===404){
+    log('Membuat repo '+repo+'...');
+    rp = await gh(token,'/user/repos',{method:'POST',body:JSON.stringify({name:repo,description:'KickArena Mail Support Panel',auto_init:true,private:false})});
+    if(rp.status!==201) throw new Error('Gagal buat repo: '+(rp.data.message||rp.status));
+    await sleep(2500);
+  }
+  const branch = rp.data.default_branch || 'main';
+
+  // Upload panel (URL backend ikut, kunci rahasia TIDAK)
+  const url = $('cfgUrl').value.trim();
+  const site = SRC.replace("const DEFAULT_URL = '';", `const DEFAULT_URL = ${JSON.stringify(url)};`);
+  const cur = await gh(token,`/repos/${owner}/${repo}/contents/index.html?ref=${branch}`);
+  log('Upload index.html...');
+  const up = await gh(token,`/repos/${owner}/${repo}/contents/index.html`,{method:'PUT',body:JSON.stringify({
+    message:'Deploy KickArena Mail', content:b64(site), branch, ...(cur.status===200?{sha:cur.data.sha}:{})
+  })});
+  if(up.status!==200 && up.status!==201) throw new Error('Gagal upload: '+(up.data.message||up.status));
+  log('index.html ter-upload ✔','ok');
+
+  log('Mengaktifkan GitHub Pages...');
+  const pg = await gh(token,`/repos/${owner}/${repo}/pages`,{method:'POST',body:JSON.stringify({source:{branch,path:'/'}})});
+  if(pg.status!==201 && pg.status!==409) log('Pages: '+(pg.data.message||pg.status)+' (cek Settings → Pages)','err');
+  else log('GitHub Pages aktif ✔','ok');
+
+  const link = `https://${owner}.github.io/${repo}/`;
+  $('siteLink').innerHTML = '';
+  const a=document.createElement('a'); a.href=link; a.target='_blank'; a.textContent='🌐 '+link;
+  $('siteLink').append(a);
+  log('Selesai! Website online 1–2 menit lagi: '+link,'ok');
+  $('ghToken').value='';
+});
+
+// ---------- Kirim ----------
+const FIELDS = {
+  idlink:  [['name','Nama'],['user_id','ID'],['link','Link (https://)'],['button','Teks Tombol'],['note','Catatan','area'],['subject','Subject (opsional)']],
+  otp:     [['name','Nama']],
+  welcome: [['name','Nama'],['user_id','User ID'],['link','Link Game (https://)']],
+  support: [['name','Nama'],['ticket_id','Nomor Tiket'],['message','Pesan','area'],['link','Link (opsional)']],
+  custom:  [['subject','Subject — boleh pakai {{name}}'],['html','HTML Body — pakai {{name}}, {{user_id}}, {{link}}','area'],['name','name'],['user_id','user_id'],['link','link']]
+};
+function renderFields(){
+  const box=$('fields'); box.innerHTML='';
+  FIELDS[$('tpl').value].forEach(([k,label,type])=>{
+    const l=document.createElement('label'); l.textContent=label;
+    const i=document.createElement(type==='area'?'textarea':'input'); i.dataset.k=k;
+    box.append(l,i);
+  });
+  $('otpCard').style.display = $('tpl').value==='otp' ? '' : 'none';
+  $('btnSend').textContent = $('tpl').value==='otp' ? 'Kirim OTP' : 'Kirim';
+}
+function params(){ const p={}; $('fields').querySelectorAll('[data-k]').forEach(i=>{ if(i.value.trim()) p[i.dataset.k]=i.value.trim(); }); return p; }
+$('tpl').onchange = renderFields; renderFields();
+
+$('btnPreview').onclick = e => run(e.target, async()=>{
+  const p=params(); if($('tpl').value==='otp') p.otp='123456';
+  const r=await KickMail.preview($('tpl').value,p); $('pv').srcdoc=r.html; log('Preview: '+r.subject);
+});
+$('btnSend').onclick = e => run(e.target, async()=>{
+  const to=$('to').value.trim(); if(!to) throw new Error('Isi email tujuan');
+  if($('tpl').value==='otp'){ await KickMail.sendOtp(to, params().name||''); log('OTP terkirim ke '+to,'ok'); }
+  else { const r=await KickMail.send($('tpl').value,to,params()); log(`Terkirim ke ${to} · sisa kuota: ${r.quota}`,'ok'); }
+});
+$('btnVerify').onclick = e => run(e.target, async()=>{
+  const r=await KickMail.verifyOtp($('to').value.trim(), $('otpCode').value.trim());
+  if(r.verified) log('OTP BENAR ✔','ok'); else log(`OTP gagal: ${r.reason}${r.left!=null?` (sisa ${r.left}x)`:''}`,'err');
+});
+</script>
+</body>
+</html>
